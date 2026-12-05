@@ -1,0 +1,184 @@
+{
+  "format": 1,
+  "element_name": "memos",
+  "element_version": "26.11.3",
+  "plan": {
+    "element_description": "Self-hosted note-taking app: a personal timeline of Markdown memos with tags, attachments, sharing controls and collaborative sp",
+    "source_path": ".",
+    "variables": {
+      "domain": {
+        "secret": false,
+        "default": null,
+        "description": "External domain the instance is reached on; null means the realm's published address only."
+      },
+      "MEMOS_DSN": {
+        "secret": false,
+        "default": null,
+        "description": "Database source name; only needed with MEMOS_DRIVER mysql or postgres to use an external database instead of the built-in SQLite file."
+      },
+      "MEMOS_DATA": {
+        "secret": false,
+        "default": "/var/lib/memos",
+        "description": "Data directory: SQLite database and uploaded attachments."
+      },
+      "MEMOS_PORT": {
+        "secret": false,
+        "default": 5230,
+        "description": "TCP port the web server and API listen on."
+      },
+      "MEMOS_DRIVER": {
+        "secret": false,
+        "default": "sqlite",
+        "description": "Database driver: sqlite (default, file in the data dir), mysql or postgres."
+      },
+      "MEMOS_LOG_LEVEL": {
+        "secret": false,
+        "default": "info",
+        "description": "Log level: debug, info, warn or error."
+      },
+      "MEMOS_INSTANCE_URL": {
+        "secret": false,
+        "default": null,
+        "description": "Canonical external URL of the instance; set it to the public address the realm publishes (EXORDOS_PUBLIC_URL)."
+      },
+      "MEMOS_TRUSTED_PROXIES": {
+        "secret": false,
+        "default": "private",
+        "description": "Networks whose proxy headers are trusted; the realm's load balancer sits in front."
+      }
+    },
+    "dependencies": [
+      {
+        "env": {},
+        "need": "S3-compatible attachment storage",
+        "note": "Opt-in via admin UI (stored in the database); attachments go to the local data directory unless configured.",
+        "class": "storage",
+        "disable": [],
+        "element": "",
+        "fallback": "",
+        "provides": "",
+        "required": false,
+        "satisfied_by": "disabled"
+      },
+      {
+        "env": {},
+        "need": "SMTP e-mail notifications",
+        "note": "Opt-in via admin UI (stored in the database); off unless configured.",
+        "class": "email",
+        "disable": [],
+        "element": "",
+        "fallback": "",
+        "provides": "",
+        "required": false,
+        "satisfied_by": "disabled"
+      },
+      {
+        "env": {},
+        "need": "OAuth2/OIDC single sign-on identity providers",
+        "note": "Opt-in via admin UI (stored in the database); built-in username/password auth works without any.",
+        "class": "auth",
+        "disable": [],
+        "element": "",
+        "fallback": "",
+        "provides": "",
+        "required": false,
+        "satisfied_by": "disabled"
+      },
+      {
+        "env": {},
+        "need": "AI providers (OpenAI, Anthropic, Gemini)",
+        "note": "Opt-in via admin UI (stored in the database); AI features stay off unless configured.",
+        "class": "ai",
+        "disable": [],
+        "element": "",
+        "fallback": "",
+        "provides": "",
+        "required": false,
+        "satisfied_by": "disabled"
+      }
+    ],
+    "services": [
+      {
+        "name": "memos",
+        "ports": [
+          5230
+        ],
+        "command": "./memos",
+        "ui_port": 5230,
+        "workdir": "."
+      }
+    ],
+    "setup": {
+      "guides": [
+        "go",
+        "node"
+      ],
+      "runtime": "go1.27.4",
+      "state_dirs": [
+        {
+          "path": "/var/lib/memos",
+          "what": "SQLite database (memos_prod.db) and uploaded attachments/resources",
+          "owner": ""
+        }
+      ],
+      "static_root": "",
+      "build_runtimes": [
+        "node24"
+      ],
+      "data_disk_size": 10,
+      "system_packages": [],
+      "install_commands": [
+        "cd web && pnpm install --frozen-lockfile && pnpm release",
+        "CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w -X github.com/usememos/memos/internal/version.Version=26.11.3 -X github.com/usememos/memos/internal/version.Commit=unknown -extldflags '-static'\" -tags netgo,osusergo -o memos ./cmd/memos",
+        "rm -rf web/node_modules /opt/exordos-node /opt/exordos-go /opt/exordos-go-path"
+      ],
+      "migrate_commands": []
+    }
+  },
+  "fingerprint": {
+    "files": {
+      ".github/workflows/backend-tests.yml": "63f3043d3234b7118eadc151349698a6436ca140d61b70f8f9829abc9a48a7c8",
+      ".github/workflows/build-canary-image.yml": "72aebe7780e0c5279823f7c304d0495be42730bc17228ef20eaacbbb753334c2",
+      ".github/workflows/demo-deploy.yml": "4b9ba6817214dddac21f9a8ef1d3d68dbd3ad14ac8c1c4241d2f5641c0cc2f1e",
+      ".github/workflows/frontend-tests.yml": "130254bdfeb59a9779add580a009344c07f7b19f1133918e261d6d5cac0d847c",
+      ".github/workflows/proto-linter.yml": "e9125b2eaabf921d445d051b1fc54c2414c411f67a02a2dd0a2c85e2b9596e90",
+      ".github/workflows/release.yml": "e4b8e255bf627e68282bc287deb129d74aa537ff2c666af7cd1b76d3309f1e37",
+      ".github/workflows/stale.yml": "c26180596d28210b1769b495faea16bbf9b92bc89e3c7e56e2fba8659512d48b",
+      ".github/workflows/upgrade-smoke.yml": "c3a45f49c34be0725a753b7ecef2d3ba7eb6303b732e1662ef4df8c0855a813c",
+      "go.mod": "a2157fd732237af07b9505bf9aa30c21e65833632fd1a119521b903dc16eeedc",
+      "go.sum": "dbf7c57539837abcfa7f3f1a5a4bc3ffd3c003c58b7a95226b11d2de3a34bb3d",
+      "scripts/Dockerfile": "fdca62da8b08d62d62dbb4acbf56e9e694628c68c18ea96119266a51b58cf542",
+      "scripts/compose.yaml": "a713bf83986ce0a656f1f0cae8ac8c924a15ea0391bdce1c4f4245ae121781df",
+      "web/package.json": "65b92f3c57c4b3260de56731d5814d23c0d722051f3db116b7b2aa6794e6ebd6",
+      "web/pnpm-lock.yaml": "117d303cc3b81c1f7dd3bb40f91ea9c54b425a48789f6b9003b3afafe16aec86"
+    },
+    "settings": [
+      "DEV",
+      "DEV_PROXY_SERVER",
+      "DRIVER",
+      "GITHUB_RUN_ID",
+      "MEMOS_ENTRYPOINT_SWITCHED",
+      "MEMOS_GID",
+      "MEMOS_INSTALL_DIR",
+      "MEMOS_INSTALL_QUIET",
+      "MEMOS_SKIP_CHECKSUM",
+      "MEMOS_SMOKE_CANDIDATE_IMAGE",
+      "MEMOS_SMOKE_KEEP_RESOURCES",
+      "MEMOS_SMOKE_PREVIOUS_IMAGE",
+      "MEMOS_TEST_IMAGE_BUILT",
+      "MEMOS_UID",
+      "MEMOS_VERSION",
+      "MYSQL_VARIANT",
+      "OPENAI_CUSTOM_HEADERS",
+      "PATH",
+      "ProgramData",
+      "REPO",
+      "SKIP_CONTAINER_TESTS"
+    ],
+    "settings_classes": []
+  },
+  "source": {
+    "url": "https://github.com/usememos/memos/archive/refs/tags/26.11.3.tar.gz",
+    "ref": ""
+  }
+}

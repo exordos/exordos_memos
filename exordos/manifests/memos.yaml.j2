@@ -1,0 +1,179 @@
+name: memos
+tags:
+- user
+description: 'Self-hosted note-taking app: a personal timeline of Markdown memos with tags, attachments, sharing controls and collaborative sp'
+schema_version: 1
+version: "{{ version }}"
+api_version: v1
+requirements:
+  core:
+    from_version: 0.0.0
+imports:
+  var_default_cores:
+    element: $core
+    kind: resource
+    link: $core.vs.variables.$default_cores
+  var_default_ram:
+    element: $core
+    kind: resource
+    link: $core.vs.variables.$default_ram
+  core_lb:
+    element: $core
+    kind: resource
+    link: $core.network.lb.$core_lb
+resources:
+  $core.compute.nodes:
+    memos_node:
+      name: memos
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      cores: $memos.imports.$var_default_cores:value
+      ram: $memos.imports.$var_default_ram:value
+      disk_spec:
+        kind: disks
+        disks:
+        - size: 12
+          image: "{{ images.memos }}"
+          label: root
+        - size: $core.vs.variables.$memos_data_disk_size:value
+          label: data
+  $core.vs.variables:
+    memos_realm_ingress_ipv4:
+      name: memos_realm_ingress_ipv4
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      setter:
+        kind: selector
+        selector_strategy: latest
+    memos_realm_public_scheme:
+      name: memos_realm_public_scheme
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      setter:
+        kind: selector
+        selector_strategy: latest
+    memos_data_disk_size:
+      name: memos_data_disk_size
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      setter:
+        kind: selector
+        selector_strategy: latest
+  $core.vs.values:
+    memos_realm_ingress_ipv4:
+      name: memos_realm_ingress_ipv4
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      variable: $core.vs.variables.$memos_realm_ingress_ipv4:uuid
+      value: 10.20.0.2
+    memos_realm_public_scheme:
+      name: memos_realm_public_scheme
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      variable: $core.vs.variables.$memos_realm_public_scheme:uuid
+      value: https
+    memos_data_disk_size:
+      name: memos data disk size
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      value: 10
+      variable: $core.vs.variables.$memos_data_disk_size:uuid
+  $core.config.configs:
+    memos_env:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      path: /etc/memos/memos.env
+      target:
+        kind: node
+        node: $core.compute.nodes.$memos_node:uuid
+      on_change:
+        kind: shell
+        command: systemctl restart 'exordos_srv_memos-*'
+      body:
+        kind: text
+        content: |
+          f"
+          # External domain the instance is reached on; null means the realm's published address only.
+          # domain: the deployer's own domain - none yet; the address the realm publishes the application at is EXORDOS_PUBLIC_URL.
+          # Database source name; only needed with MEMOS_DRIVER mysql or postgres to use an external database instead of the built-in SQLite file.
+          # MEMOS_DSN is left out: with MEMOS_DRIVER=sqlite the database is a file in MEMOS_DATA.
+          # Data directory: SQLite database and uploaded attachments.
+          MEMOS_DATA=/var/lib/memos
+          # TCP port the web server and API listen on.
+          MEMOS_PORT=5230
+          # Database driver: sqlite (default, file in the data dir), mysql or postgres.
+          MEMOS_DRIVER=sqlite
+          # Log level: debug, info, warn or error.
+          MEMOS_LOG_LEVEL=info
+          # Canonical external URL of the instance: the public address the realm publishes.
+          MEMOS_INSTANCE_URL='{$core.vs.variables.$memos_realm_public_scheme:value}://{$core.dns.domains.records.$memos_dns:full_name}'
+          # Networks whose proxy headers are trusted; the realm's load balancer sits in front.
+          # "private" covers the realm's 10.0.0.0/8 ingress.
+          MEMOS_TRUSTED_PROXIES=private
+          # S3 attachment storage, SMTP, OAuth2/OIDC SSO and AI providers are
+          # instance settings kept in the database and configured through the
+          # admin UI; all stay off unless a deployer configures them.
+          # The address users open the application at, as the realm publishes it: its base URL, allowed hosts and origins.
+          EXORDOS_PUBLIC_URL='{$core.vs.variables.$memos_realm_public_scheme:value}://{$core.dns.domains.records.$memos_dns:full_name}'
+          "
+  $core.em.services:
+    memos_memos:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      name: memos-memos
+      path: /opt/memos/exordos/images/run.sh . ./memos
+      user: memos
+      group: memos
+      target:
+        kind: node
+        node: $core.compute.nodes.$memos_node:uuid
+      service_type:
+        kind: simple
+        count: 1
+      target_status: enabled
+  $memos.imports.$core_lb.backend_pools:
+    memos_ui_pool:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      parent: $memos.imports.$core_lb:uuid
+      endpoints:
+      - kind: host
+        host: $core.compute.nodes.$memos_node:default_network:ipv4
+        port: 5230
+        weight: 1
+  $core.dns.domains.records:
+    memos_dns:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      domain: b8617d7e-7ad0-4bd3-9cf4-4ee2b7a886b8
+      type: A
+      record:
+        kind: A
+        name: memos
+        address: $core.vs.variables.$memos_realm_ingress_ipv4:value
+  $memos.imports.$core_lb.vhosts:
+    memos_http:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      parent: $memos.imports.$core_lb:uuid
+      domains:
+      - $core.dns.domains.records.$memos_dns:full_name
+      protocol: http
+      port: 80
+  $core.network.lb.$core_lb.vhosts.$memos_http.routes:
+    memos_ui_route:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      parent: $core.network.lb.$core_lb.vhosts.$memos_http:uuid
+      condition:
+        kind: prefix
+        value: /
+        allowed_ips:
+        - 0.0.0.0/0
+        actions:
+        - kind: backend
+          pool: $core.network.lb.$core_lb.backend_pools.$memos_ui_pool:uuid
+          protocol:
+            kind: http
+        modifiers:
+        - kind: auto_header
+          headers:
+          - Host
+          - X-Forwarded-For
+          - X-Forwarded-Port
+          - X-Forwarded-Proto
+          - X-Forwarded-Prefix
+exports:
+  var_memos_realm_ingress_ipv4:
+    link: $core.vs.variables.$memos_realm_ingress_ipv4
+  var_memos_realm_public_scheme:
+    link: $core.vs.variables.$memos_realm_public_scheme
+  elementizer_publication_pool_memos_ui_pool:
+    link: $core.network.lb.$core_lb.backend_pools.$memos_ui_pool
